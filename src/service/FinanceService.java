@@ -11,10 +11,12 @@ import validation.ValidationException;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 public final class FinanceService {
     private final AuthService auth;
     private final InputValidator validator;
+    private final NotificationService notifications;
 
     public FinanceService(AuthService auth) {
         this(auth, new InputValidator());
@@ -29,6 +31,7 @@ public final class FinanceService {
         }
         this.auth = auth;
         this.validator = validator;
+        this.notifications = new NotificationService();
     }
 
     public Category addCategory(String rawType, String rawName) {
@@ -41,11 +44,11 @@ public final class FinanceService {
         return category;
     }
 
-    public Operation addIncome(String rawCategory, String rawAmount) {
+    public OperationResult addIncome(String rawCategory, String rawAmount) {
         return addOperation(OperationType.INCOME, rawCategory, rawAmount);
     }
 
-    public Operation addExpense(String rawCategory, String rawAmount) {
+    public OperationResult addExpense(String rawCategory, String rawAmount) {
         return addOperation(OperationType.EXPENSE, rawCategory, rawAmount);
     }
 
@@ -59,7 +62,7 @@ public final class FinanceService {
         return wallet.findBudget(name).orElseThrow();
     }
 
-    private Operation addOperation(OperationType type, String rawCategory, String rawAmount) {
+    private OperationResult addOperation(OperationType type, String rawCategory, String rawAmount) {
         User user = auth.requireUser();
         String name = validator.categoryName(rawCategory);
         BigDecimal amount = validator.amount(rawAmount);
@@ -70,7 +73,10 @@ public final class FinanceService {
         Operation operation = new Operation(type, name, amount, LocalDateTime.now(), "");
         wallet.addOperation(operation);
         auth.markCurrentChanged();
-        return operation;
+        List<String> notices = type == OperationType.EXPENSE
+                ? notifications.afterExpense(wallet, name)
+                : List.of();
+        return new OperationResult(operation, notices);
     }
 
     private OperationType parseType(String rawType) {

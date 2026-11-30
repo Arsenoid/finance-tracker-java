@@ -8,6 +8,7 @@ public final class TestRunner {
         new ReportTest().run();
         new TransferTest().run();
         new CommandLoopTest().run();
+        new AssignmentTest().run();
         System.out.println("ok");
     }
 }

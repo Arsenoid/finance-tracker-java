@@ -1,11 +1,11 @@
 package io;
 
-import model.Budget;
 import model.Category;
 import model.OperationType;
 import model.User;
 import service.AuthException;
 import service.AuthService;
+import service.BudgetResult;
 import service.CategoryCalculation;
 import service.FinanceService;
 import service.OperationResult;
@@ -165,8 +165,12 @@ public final class CommandLoop {
 
     private void setBudget(List<String> args) {
         requireExact(args, 2, "set-budget <категория> <лимит>");
-        Budget budget = finance.setBudget(args.get(0), args.get(1));
-        writeln("Бюджет установлен: " + budget.getCategory() + " " + budget.getLimit().toPlainString());
+        BudgetResult result = finance.setBudget(args.get(0), args.get(1));
+        writeln("Бюджет установлен: " + result.getBudget().getCategory()
+                + " " + result.getBudget().getLimit().toPlainString());
+        for (String notice : result.getNotices()) {
+            writeln(notice);
+        }
     }
 
     private void report(List<String> args) {

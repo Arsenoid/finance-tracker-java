@@ -52,14 +52,15 @@ public final class FinanceService {
         return addOperation(OperationType.EXPENSE, rawCategory, rawAmount);
     }
 
-    public Budget setBudget(String rawCategory, String rawLimit) {
+    public BudgetResult setBudget(String rawCategory, String rawLimit) {
         User user = auth.requireUser();
         String name = validator.categoryName(rawCategory);
         BigDecimal limit = validator.budgetLimit(rawLimit);
         Wallet wallet = user.getWallet();
         wallet.setBudget(name, limit);
         auth.markCurrentChanged();
-        return wallet.findBudget(name).orElseThrow();
+        Budget budget = wallet.findBudget(name).orElseThrow();
+        return new BudgetResult(budget, notifications.afterExpense(wallet, name));
     }
 
     private OperationResult addOperation(OperationType type, String rawCategory, String rawAmount) {

@@ -11,7 +11,6 @@ import validation.ValidationException;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.List;
 
 public final class FinanceService {
     private final AuthService auth;
@@ -68,16 +67,37 @@ public final class FinanceService {
         String name = validator.categoryName(rawCategory);
         BigDecimal amount = validator.amount(rawAmount);
         Wallet wallet = user.getWallet();
-        if (!wallet.hasCategory(name)) {
+        if (wallet.findCategory(name).isEmpty()) {
             wallet.addCategory(new Category(name, type));
         }
         Operation operation = new Operation(type, name, amount, LocalDateTime.now(), "");
         wallet.addOperation(operation);
         auth.markCurrentChanged();
-        List<String> notices = type == OperationType.EXPENSE
-                ? notifications.afterExpense(wallet, name)
-                : List.of();
-        return new OperationResult(operation, notices);
+        return new OperationResult(operation, notifications.afterExpense(wallet, name));
+    }
+
+    public Category renameCategory(String rawOldName, String rawNewName) {
+        User user = auth.requireUser();
+        String oldName = validator.categoryName(rawOldName);
+        String newName = validator.categoryName(rawNewName);
+        user.getWallet().renameCategory(oldName, newName);
+        auth.markCurrentChanged();
+        return user.getWallet().findCategory(newName).orElseThrow();
+    }
+
+    public int deleteCategory(String rawName) {
+        User user = auth.requireUser();
+        String name = validator.categoryName(rawName);
+        int removed = user.getWallet().deleteCategory(name);
+        auth.markCurrentChanged();
+        return removed;
+    }
+
+    public void removeBudget(String rawName) {
+        User user = auth.requireUser();
+        String name = validator.categoryName(rawName);
+        user.getWallet().removeBudget(name);
+        auth.markCurrentChanged();
     }
 
     private OperationType parseType(String rawType) {

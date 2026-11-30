@@ -22,10 +22,6 @@ public final class Wallet {
         categories.put(category.getName(), category);
     }
 
-    public boolean hasCategory(String name) {
-        return findCategory(name).isPresent();
-    }
-
     public Optional<Category> findCategory(String name) {
         if (name == null || name.isBlank()) {
             return Optional.empty();
@@ -45,6 +41,82 @@ public final class Wallet {
             throw new IllegalArgumentException(typeMismatch(category, operation.getType()));
         }
         operations.add(operation);
+    }
+
+    public void renameCategory(String oldName, String newName) {
+        Category category = requireCategory(oldName);
+        if (newName == null || newName.isBlank()) {
+            throw new IllegalArgumentException("Имя категории не может быть пустым");
+        }
+        String target = newName.trim();
+        if (target.equals(category.getName())) {
+            throw new IllegalArgumentException("Новое имя совпадает со старым");
+        }
+        if (categories.containsKey(target)) {
+            throw new IllegalArgumentException("Категория уже существует: " + target);
+        }
+        String previous = category.getName();
+        Category renamed = new Category(target, category.getType());
+
+        Map<String, Category> updatedCategories = new LinkedHashMap<>();
+        for (Category existing : categories.values()) {
+            if (existing.getName().equals(previous)) {
+                updatedCategories.put(target, renamed);
+            } else {
+                updatedCategories.put(existing.getName(), existing);
+            }
+        }
+        categories.clear();
+        categories.putAll(updatedCategories);
+
+        Map<String, Budget> updatedBudgets = new LinkedHashMap<>();
+        for (Budget budget : budgets.values()) {
+            if (budget.getCategory().equals(previous)) {
+                updatedBudgets.put(target, new Budget(target, budget.getLimit()));
+            } else {
+                updatedBudgets.put(budget.getCategory(), budget);
+            }
+        }
+        budgets.clear();
+        budgets.putAll(updatedBudgets);
+
+        List<Operation> updatedOperations = new ArrayList<>();
+        for (Operation operation : operations) {
+            if (operation.getCategory().equals(previous)) {
+                updatedOperations.add(new Operation(
+                        operation.getType(),
+                        target,
+                        operation.getAmount(),
+                        operation.getDate(),
+                        operation.getComment()
+                ));
+            } else {
+                updatedOperations.add(operation);
+            }
+        }
+        operations.clear();
+        operations.addAll(updatedOperations);
+    }
+
+    public int deleteCategory(String name) {
+        Category category = requireCategory(name);
+        int removed = 0;
+        for (Operation operation : operations) {
+            if (operation.getCategory().equals(category.getName())) {
+                removed++;
+            }
+        }
+        operations.removeIf(operation -> operation.getCategory().equals(category.getName()));
+        budgets.remove(category.getName());
+        categories.remove(category.getName());
+        return removed;
+    }
+
+    public void removeBudget(String categoryName) {
+        Category category = requireCategory(categoryName);
+        if (budgets.remove(category.getName()) == null) {
+            throw new IllegalArgumentException("Бюджет для категории не задан: " + category.getName());
+        }
     }
 
     public void setBudget(String categoryName, BigDecimal limit) {

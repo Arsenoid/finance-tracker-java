@@ -5,6 +5,7 @@ import model.OperationType;
 import model.Wallet;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -28,11 +29,20 @@ public final class NotificationService {
             return;
         }
         BigDecimal spent = wallet.sumByCategory(OperationType.EXPENSE, budget.getCategory());
-        if (spent.compareTo(budget.getLimit()) > 0) {
-            BigDecimal excess = spent.subtract(budget.getLimit());
+        BigDecimal limit = budget.getLimit();
+        if (spent.compareTo(limit) > 0) {
+            BigDecimal excess = spent.subtract(limit);
             notices.add("Превышен лимит бюджета по категории «" + budget.getCategory()
-                    + "»: лимит " + money(budget.getLimit())
+                    + "»: лимит " + money(limit)
                     + ", превышение " + money(excess));
+            return;
+        }
+        if (limit.signum() > 0 && spent.compareTo(limit.multiply(new BigDecimal("0.8"))) >= 0) {
+            BigDecimal percent = spent.multiply(BigDecimal.valueOf(100)).divide(limit, 0, RoundingMode.DOWN);
+            notices.add("По категории «" + budget.getCategory()
+                    + "» использовано " + percent.toPlainString()
+                    + "% лимита: потрачено " + money(spent)
+                    + " из " + money(limit));
         }
     }
 
@@ -42,6 +52,11 @@ public final class NotificationService {
         if (expense.compareTo(income) > 0) {
             notices.add("Расходы превысили доходы: расходы " + money(expense)
                     + ", доходы " + money(income));
+            return;
+        }
+        if (income.signum() > 0 && expense.compareTo(income) == 0) {
+            notices.add("Баланс равен нулю: доходы " + money(income)
+                    + ", расходы " + money(expense));
         }
     }
 

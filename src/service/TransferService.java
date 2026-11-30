@@ -73,7 +73,7 @@ public final class TransferService {
     }
 
     private Operation record(Wallet wallet, OperationType type, BigDecimal amount, LocalDateTime moment, String comment) {
-        if (!wallet.hasCategory(CATEGORY)) {
+        if (wallet.findCategory(CATEGORY).isEmpty()) {
             wallet.addCategory(new Category(CATEGORY, type));
         }
         Operation operation = new Operation(type, CATEGORY, amount, moment, comment);

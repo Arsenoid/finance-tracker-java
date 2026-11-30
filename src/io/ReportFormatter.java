@@ -8,6 +8,8 @@ import service.CategoryCalculation;
 import service.CategorySum;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 
 public final class ReportFormatter {
     public String formatReport(Wallet wallet) {
@@ -54,6 +56,73 @@ public final class ReportFormatter {
         }
         report.append("Итого: ").append(MoneyFormat.grouped(calculation.getTotal())).append('\n');
         return report.toString();
+    }
+
+    public String formatTables(Wallet wallet) {
+        if (wallet == null) {
+            throw new IllegalArgumentException("Кошелёк не задан");
+        }
+        StringBuilder report = new StringBuilder();
+        report.append("Таблица категорий:\n");
+        List<String[]> categories = new ArrayList<>();
+        categories.add(new String[]{"Категория", "Тип", "Сумма"});
+        for (Category category : wallet.getCategories()) {
+            categories.add(new String[]{
+                    category.getName(),
+                    category.getType() == OperationType.INCOME ? "доход" : "расход",
+                    MoneyFormat.grouped(wallet.sumByCategory(category.getType(), category.getName()))
+            });
+        }
+        report.append(table(categories));
+        report.append("Таблица бюджетов:\n");
+        List<String[]> budgets = new ArrayList<>();
+        budgets.add(new String[]{"Категория", "Лимит", "Потрачено", "Остаток"});
+        for (Budget budget : wallet.getBudgets()) {
+            BigDecimal spent = wallet.sumByCategory(OperationType.EXPENSE, budget.getCategory());
+            budgets.add(new String[]{
+                    budget.getCategory(),
+                    MoneyFormat.plain(budget.getLimit()),
+                    MoneyFormat.grouped(spent),
+                    MoneyFormat.plain(wallet.remainingBudget(budget.getCategory()))
+            });
+        }
+        report.append(table(budgets));
+        return report.toString();
+    }
+
+    private String table(List<String[]> rows) {
+        int columns = rows.getFirst().length;
+        int[] widths = new int[columns];
+        for (String[] row : rows) {
+            for (int column = 0; column < columns; column++) {
+                widths[column] = Math.max(widths[column], row[column].length());
+            }
+        }
+        StringBuilder result = new StringBuilder();
+        for (int index = 0; index < rows.size(); index++) {
+            String[] row = rows.get(index);
+            for (int column = 0; column < columns; column++) {
+                if (column > 0) {
+                    result.append("  ");
+                }
+                result.append(pad(row[column], widths[column]));
+            }
+            result.append('\n');
+            if (index == 0) {
+                for (int column = 0; column < columns; column++) {
+                    if (column > 0) {
+                        result.append("  ");
+                    }
+                    result.repeat('-', widths[column]);
+                }
+                result.append('\n');
+            }
+        }
+        return result.toString();
+    }
+
+    private String pad(String value, int width) {
+        return value + " ".repeat(Math.max(0, width - value.length()));
     }
 
     private void appendSums(StringBuilder report, Wallet wallet, OperationType type) {

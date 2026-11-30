@@ -9,6 +9,7 @@ public final class TestRunner {
         new TransferTest().run();
         new CommandLoopTest().run();
         new AssignmentTest().run();
+        new ExtrasTest().run();
         System.out.println("ok");
     }
 }

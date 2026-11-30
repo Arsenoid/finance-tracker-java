@@ -3,6 +3,7 @@ package io;
 import model.Category;
 import model.OperationType;
 import model.User;
+import model.Wallet;
 import service.AuthException;
 import service.AuthService;
 import service.BudgetResult;
@@ -32,12 +33,29 @@ public final class CommandLoop {
             add-income <категория> <сумма>
             add-expense <категория> <сумма>
             set-budget <категория> <лимит>
+            remove-budget <категория>
+            rename-category <старое имя> <новое имя>
+            delete-category <имя категории>
             report
             report-file <путь>
             sum-income <категория> [категория...]
             sum-expense <категория> [категория...]
             transfer <логин получателя> <сумма>
             exit
+
+            Примеры:
+            register anna secret
+            login anna secret
+            add-expense "Коммунальные услуги" 300
+            set-budget Еда 4000
+            rename-category Еда Продукты
+            remove-budget Еда
+            delete-category Такси
+            report
+            sum-income Зарплата Бонус
+            transfer boris 500
+            exit
+
             Имена категорий из нескольких слов задаются в кавычках, например "Коммунальные услуги".
             """;
 
@@ -120,6 +138,9 @@ public final class CommandLoop {
             case "add-income" -> addOperation(args, true);
             case "add-expense" -> addOperation(args, false);
             case "set-budget" -> setBudget(args);
+            case "remove-budget" -> removeBudget(args);
+            case "rename-category" -> renameCategory(args);
+            case "delete-category" -> deleteCategory(args);
             case "report" -> report(args);
             case "report-file" -> reportFile(args);
             case "sum-income" -> sum(args, OperationType.INCOME);
@@ -136,19 +157,19 @@ public final class CommandLoop {
 
     private void register(List<String> args) {
         requireExact(args, 2, "register <логин> <пароль>");
-        User user = auth.register(args.get(0), args.get(1));
+        User user = auth.register(args.getFirst(), args.get(1));
         writeln("Пользователь зарегистрирован: " + user.getLogin());
     }
 
     private void login(List<String> args) {
         requireExact(args, 2, "login <логин> <пароль>");
-        User user = auth.login(args.get(0), args.get(1));
+        User user = auth.login(args.getFirst(), args.get(1));
         writeln("Выполнен вход: " + user.getLogin());
     }
 
     private void addCategory(List<String> args) {
         requireExact(args, 2, "add-category <income|expense> <имя категории>");
-        Category category = finance.addCategory(args.get(0), args.get(1));
+        Category category = finance.addCategory(args.getFirst(), args.get(1));
         writeln("Категория создана: " + category.getName());
     }
 
@@ -156,8 +177,8 @@ public final class CommandLoop {
         String usage = income ? "add-income <категория> <сумма>" : "add-expense <категория> <сумма>";
         requireExact(args, 2, usage);
         OperationResult result = income
-                ? finance.addIncome(args.get(0), args.get(1))
-                : finance.addExpense(args.get(0), args.get(1));
+                ? finance.addIncome(args.getFirst(), args.get(1))
+                : finance.addExpense(args.getFirst(), args.get(1));
         writeln("Операция записана: " + result.getOperation().getCategory()
                 + " " + result.getOperation().getAmount().toPlainString());
         printNotices(result);
@@ -165,7 +186,7 @@ public final class CommandLoop {
 
     private void setBudget(List<String> args) {
         requireExact(args, 2, "set-budget <категория> <лимит>");
-        BudgetResult result = finance.setBudget(args.get(0), args.get(1));
+        BudgetResult result = finance.setBudget(args.getFirst(), args.get(1));
         writeln("Бюджет установлен: " + result.getBudget().getCategory()
                 + " " + result.getBudget().getLimit().toPlainString());
         for (String notice : result.getNotices()) {
@@ -173,17 +194,40 @@ public final class CommandLoop {
         }
     }
 
+    private void removeBudget(List<String> args) {
+        requireExact(args, 1, "remove-budget <категория>");
+        finance.removeBudget(args.getFirst());
+        writeln("Бюджет удалён: " + args.getFirst().trim());
+    }
+
+    private void renameCategory(List<String> args) {
+        requireExact(args, 2, "rename-category <старое имя> <новое имя>");
+        Category category = finance.renameCategory(args.getFirst(), args.get(1));
+        writeln("Категория переименована: " + category.getName());
+    }
+
+    private void deleteCategory(List<String> args) {
+        requireExact(args, 1, "delete-category <имя категории>");
+        int removed = finance.deleteCategory(args.getFirst());
+        writeln("Категория удалена. Удалено операций: " + removed);
+    }
+
     private void report(List<String> args) {
         requireExact(args, 0, "report");
-        write(formatter.formatReport(auth.requireUser().getWallet()));
+        write(fullReport());
     }
 
     private void reportFile(List<String> args) {
         requireExact(args, 1, "report-file <путь>");
-        String text = formatter.formatReport(auth.requireUser().getWallet());
+        String text = fullReport();
         Path path = Path.of(args.getFirst());
         new TextOutput().toFile(path, text);
         writeln("Отчёт записан в " + path);
+    }
+
+    private String fullReport() {
+        Wallet wallet = auth.requireUser().getWallet();
+        return formatter.formatReport(wallet) + formatter.formatTables(wallet);
     }
 
     private void sum(List<String> args, OperationType type) {
@@ -201,7 +245,7 @@ public final class CommandLoop {
 
     private void transfer(List<String> args) {
         requireExact(args, 2, "transfer <логин получателя> <сумма>");
-        OperationResult result = transfers.transfer(args.get(0), args.get(1));
+        OperationResult result = transfers.transfer(args.getFirst(), args.get(1));
         writeln("Перевод выполнен: " + result.getOperation().getComment()
                 + ", сумма " + result.getOperation().getAmount().toPlainString());
         printNotices(result);

@@ -73,6 +73,10 @@ public final class AuthService {
         return current;
     }
 
+    public void markCurrentChanged() {
+        store.markChanged(requireUser().getLogin());
+    }
+
     public void executeAuthorized(Runnable command) {
         if (command == null) {
             throw new IllegalArgumentException("Команда не задана");

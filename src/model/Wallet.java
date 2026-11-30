@@ -108,6 +108,30 @@ public final class Wallet {
         return List.copyOf(budgets.values());
     }
 
+    public void restore(Wallet snapshot) {
+        if (snapshot == null) {
+            throw new IllegalArgumentException("Кошелёк не задан");
+        }
+        if (snapshot == this) {
+            return;
+        }
+        List<Category> snapshotCategories = snapshot.getCategories();
+        List<Budget> snapshotBudgets = snapshot.getBudgets();
+        List<Operation> snapshotOperations = snapshot.getOperations();
+        operations.clear();
+        categories.clear();
+        budgets.clear();
+        for (Category category : snapshotCategories) {
+            addCategory(category);
+        }
+        for (Budget budget : snapshotBudgets) {
+            setBudget(budget.getCategory(), budget.getLimit());
+        }
+        for (Operation operation : snapshotOperations) {
+            addOperation(operation);
+        }
+    }
+
     private BigDecimal total(OperationType type) {
         BigDecimal sum = BigDecimal.ZERO;
         for (Operation operation : operations) {

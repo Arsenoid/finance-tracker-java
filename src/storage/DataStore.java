@@ -63,6 +63,12 @@ public final class DataStore {
         return users.logins();
     }
 
+    public void reloadWallet(String login) {
+        User user = users.findByLogin(login)
+                .orElseThrow(() -> new StorageException("Пользователь не найден: " + login));
+        user.getWallet().restore(wallets.load(user.getLogin()));
+    }
+
     public void markChanged(String login) {
         User user = users.findByLogin(login)
                 .orElseThrow(() -> new StorageException("Пользователь не найден: " + login));
